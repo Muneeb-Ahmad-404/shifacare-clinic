@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PATIENT
+  RECEPTION
+}
+
+enum DoctorKey {
+  nadia
+  kashif
+  amna
+}
+
+enum AppointmentStatus {
+  BOOKED
+  CANCELLED
+}
+
+enum ProposalAction {
+  BOOK
+  RESCHEDULE
+  CANCEL
+}
+
+enum ProposalStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+  FAILED
+}
+
+enum ChatRole {
+  user
+  assistant
+}
+
+enum ChangeAction {
+  BOOKED
+  RESCHEDULED
+  CANCELLED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  name         String
+  role         UserRole
+  appointments Appointment[] @relation("PatientAppointments")
+  proposals    Proposal[]
+  chatTurns    ChatTurn[]
+  changeLogs   ChangeLog[]   @relation("ChangeLogBy")
+}
+
+model Doctor {
+  id           String        @id @default(cuid())
+  key          DoctorKey     @unique
+  name         String
+  speciality   String
+  workingDays  Int[]
+  startTime    String        @db.VarChar(5)
+  endTime      String        @db.VarChar(5)
+  appointments Appointment[]
+  proposals    Proposal[]
+}
+
+model Appointment {
+  id         String            @id @default(cuid())
+  doctorId   String
+  patientId  String
+  start      DateTime          @db.Timestamptz(3)
+  status     AppointmentStatus @default(BOOKED)
+  reason     String?
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime          @updatedAt @db.Timestamptz(3)
+  doctor     Doctor            @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  patient    User              @relation("PatientAppointments", fields: [patientId], references: [id], onDelete: Restrict)
+  proposals  Proposal[]
+  changeLogs ChangeLog[]
+
+  @@index([doctorId])
+  @@index([patientId])
+}
+
+model Proposal {
+  id            String         @id @default(cuid())
+  patientId     String
+  action        ProposalAction
+  appointmentId String?
+  doctorId      String
+  newStart      DateTime?      @db.Timestamptz(3)
+  status        ProposalStatus @default(PENDING)
+  expiresAt     DateTime       @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  patient       User           @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  appointment   Appointment?   @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  doctor        Doctor         @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+
+  @@index([patientId])
+  @@index([expiresAt])
+}
+
+model ChatTurn {
+  id        String   @id @default(cuid())
+  patientId String
+  role      ChatRole
+  content   String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  patient   User     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt])
+}
+
+model ChangeLog {
+  id            String       @id @default(cuid())
+  appointmentId String
+  action        ChangeAction
+  oldStart      DateTime?    @db.Timestamptz(3)
+  newStart      DateTime?    @db.Timestamptz(3)
+  byUserId      String
+  at            DateTime     @default(now()) @db.Timestamptz(3)
+  appointment   Appointment  @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  byUser        User         @relation("ChangeLogBy", fields: [byUserId], references: [id], onDelete: Restrict)
+
+  @@index([appointmentId])
+  @@index([byUserId])
+}

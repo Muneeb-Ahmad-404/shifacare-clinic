@@ -16,3 +16,14 @@
   validation; `MODEL_UNAVAILABLE` and `INVALID_MODEL_RESPONSE` for section 9
   model failures; and `DATABASE_UNAVAILABLE` for the section 9 database
   failure case.
+
+## A1 + A2 — 2026-12-15
+
+- The seed requires `DEMO_PASSWORD` from the environment and stores only its
+  bcrypt hash. Seed appointment dates are derived from `config.clinicToday`
+  using the specified one- and two-day offsets.
+- Slot validation returns `null` when valid and the first matching
+  `ErrorCode` otherwise, following the architecture's business-rule order.
+  The booking horizon includes its final configured day.
+- Nearest alternatives are free slots for the same doctor, ranked by absolute
+  clinic-local date/time distance and limited to three by default.
